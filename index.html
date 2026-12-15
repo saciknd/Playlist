@@ -1,0 +1,1271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Smart Playlist Looper</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0f0f0f;
+            color: #e0e0e0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 16px;
+        }
+
+        .container {
+            background: #1e1e1e;
+            border-radius: 24px;
+            padding: 24px;
+            max-width: 650px;
+            width: 100%;
+            max-height: 98vh;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.8);
+        }
+
+        h1 {
+            text-align: center;
+            font-size: 1.3rem;
+            font-weight: 500;
+            margin-bottom: 16px;
+            color: #fff;
+        }
+
+        .file-input-wrapper {
+            background: #2a2a2a;
+            border-radius: 14px;
+            padding: 12px;
+            margin-bottom: 14px;
+            border: 2px dashed #3a3a3a;
+            transition: border-color 0.3s;
+        }
+
+        input[type="file"] {
+            width: 100%;
+            padding: 8px;
+            color: #ccc;
+            cursor: pointer;
+            font-size: 0.9rem;
+        }
+
+        input[type="file"]::file-selector-button {
+            background: #6c5ce7;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 10px;
+            font-size: 0.95rem;
+            font-weight: 500;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+
+        .saved-notice {
+            display: none;
+            background: #1a3d2e;
+            color: #00b894;
+            padding: 8px 12px;
+            border-radius: 10px;
+            font-size: 0.8rem;
+            margin-bottom: 12px;
+            text-align: center;
+            border: 1px solid #00b894;
+        }
+
+        .saved-notice.show { display: block; }
+
+        .tap-to-play-banner {
+            display: none;
+            background: #6c5ce7;
+            color: white;
+            padding: 14px;
+            border-radius: 12px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            margin-bottom: 12px;
+            text-align: center;
+            cursor: pointer;
+            animation: pulse-banner 1.5s infinite;
+            touch-action: manipulation;
+        }
+
+        .tap-to-play-banner.show { display: block; }
+
+        @keyframes pulse-banner {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.85; transform: scale(1.02); }
+        }
+
+        .playlist-container {
+            background: #161616;
+            border-radius: 14px;
+            padding: 10px;
+            margin-bottom: 14px;
+            max-height: 180px;
+            overflow-y: auto;
+            flex-shrink: 0;
+        }
+
+        .playlist-container::-webkit-scrollbar { width: 4px; }
+        .playlist-container::-webkit-scrollbar-thumb {
+            background: #6c5ce7;
+            border-radius: 4px;
+        }
+
+        .playlist-item {
+            display: flex;
+            align-items: center;
+            padding: 10px 12px;
+            margin-bottom: 4px;
+            border-radius: 10px;
+            background: #1e1e1e;
+            transition: all 0.2s;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+
+        .playlist-item:active { transform: scale(0.98); }
+
+        .playlist-item.active {
+            background: #2d2b4a;
+            border-left: 3px solid #6c5ce7;
+        }
+
+        .playlist-item .track-name {
+            font-size: 0.9rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            flex: 1;
+            margin-right: 10px;
+        }
+
+        .playlist-item .track-index {
+            color: #666;
+            font-size: 0.8rem;
+            margin-right: 10px;
+            min-width: 24px;
+        }
+
+        .playlist-item .remove-btn {
+            background: none;
+            border: none;
+            color: #666;
+            font-size: 1.2rem;
+            cursor: pointer;
+            padding: 0 6px;
+            touch-action: manipulation;
+        }
+
+        .playlist-item .remove-btn:active { color: #e17055; }
+
+        .playlist-empty {
+            text-align: center;
+            color: #555;
+            padding: 20px;
+            font-size: 0.9rem;
+        }
+
+        .media-container {
+            background: #0a0a0a;
+            border-radius: 14px;
+            overflow: hidden;
+            margin-bottom: 14px;
+            flex-shrink: 0;
+        }
+
+        video, audio {
+            width: 100%;
+            display: block;
+            background: #000;
+        }
+
+        .progress-container {
+            padding: 12px 16px 8px 16px;
+            background: #161616;
+        }
+
+        .progress-bar-wrapper {
+            position: relative;
+            width: 100%;
+            height: 6px;
+            background: #333;
+            border-radius: 3px;
+            cursor: pointer;
+            touch-action: none;
+            transition: height 0.2s;
+        }
+
+        .progress-bar-wrapper:hover { height: 8px; }
+
+        .progress-bar-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #6c5ce7, #a29bfe);
+            border-radius: 3px;
+            position: relative;
+        }
+
+        .progress-bar-fill::after {
+            content: '';
+            position: absolute;
+            right: -6px;
+            top: -3px;
+            width: 12px;
+            height: 12px;
+            background: #6c5ce7;
+            border-radius: 50%;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+        .progress-bar-wrapper:hover .progress-bar-fill::after { opacity: 1; }
+
+        .progress-time {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.75rem;
+            color: #888;
+            margin-top: 6px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .progress-time .current-time { color: #ccc; }
+        .progress-time .total-time { color: #666; }
+
+        .track-name-display {
+            text-align: center;
+            font-size: 0.8rem;
+            color: #999;
+            padding: 4px 0 8px 0;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .controls-row {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 10px;
+            flex-shrink: 0;
+        }
+
+        .btn {
+            background: #2d2d2d;
+            border: none;
+            color: #e0e0e0;
+            padding: 10px 14px;
+            border-radius: 12px;
+            font-size: 0.85rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.15s;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+            flex: 1;
+            min-width: 60px;
+            text-align: center;
+        }
+
+        .btn:active { transform: scale(0.94); opacity: 0.7; }
+
+        .btn-primary { background: #6c5ce7; color: white; }
+        .btn-success { background: #00b894; color: white; }
+        .btn-danger { background: #e17055; color: white; }
+        .btn-warning { background: #fdcb6e; color: #1a1a1a; }
+        .btn-purple { background: #a29bfe; color: #1a1a1a; }
+        .btn-pink { background: #fd79a8; color: #1a1a1a; }
+        .btn-small { flex: 0.5; font-size: 0.8rem; padding: 8px 10px; }
+        .btn-active { background: #6c5ce7 !important; color: white !important; }
+
+        .btn-shuffle-now {
+            background: #e17055;
+            color: white;
+        }
+
+        .status {
+            text-align: center;
+            color: #888;
+            font-size: 0.8rem;
+            min-height: 20px;
+            flex-shrink: 0;
+        }
+
+        .badge {
+            display: inline-block;
+            background: #2d2d2d;
+            padding: 2px 10px;
+            border-radius: 12px;
+            font-size: 0.7rem;
+            color: #aaa;
+            line-height: 1.8;
+        }
+
+        .settings-row {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin-bottom: 8px;
+            flex-shrink: 0;
+        }
+
+        .settings-row .btn {
+            flex: 0 1 auto;
+            padding: 6px 12px;
+            font-size: 0.75rem;
+            min-width: auto;
+        }
+
+        .shuffle-options {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 8px;
+            flex-shrink: 0;
+        }
+
+        .loading-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85);
+            z-index: 9999;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+        }
+
+        .loading-overlay.show { display: flex; }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid #333;
+            border-top-color: #6c5ce7;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 16px;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .loading-text { color: #ccc; font-size: 0.9rem; }
+
+        @media (max-width: 480px) {
+            .container { padding: 16px; }
+            .btn { padding: 12px 10px; font-size: 0.8rem; min-height: 44px; }
+            .progress-time { font-size: 0.65rem; }
+        }
+    </style>
+</head>
+<body>
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="spinner"></div>
+        <div class="loading-text" id="loadingText">Restoring playlist...</div>
+    </div>
+
+    <div class="container">
+        <h1>🎵 Smart Playlist Looper</h1>
+
+        <div class="saved-notice" id="savedNotice">
+            💾 Playlist restored from previous session
+        </div>
+
+        <div class="tap-to-play-banner" id="tapToPlayBanner">
+            👆 Tap here to start playing
+        </div>
+
+        <div class="file-input-wrapper">
+            <input type="file" id="fileInput" accept="video/*,audio/*" multiple>
+        </div>
+
+        <div class="shuffle-options">
+            <button class="btn btn-shuffle-now" id="shuffleNowBtn">🎲 Shuffle Now!</button>
+            <button class="btn btn-warning" id="shuffleBtn">🔀 Shuffle ON</button>
+        </div>
+
+        <div class="playlist-container" id="playlistContainer">
+            <div class="playlist-empty" id="emptyMsg">➕ Add files to build your playlist</div>
+            <div id="playlistItems"></div>
+        </div>
+
+        <div class="media-container">
+            <video id="mediaPlayer" controls playsinline style="display:none;"></video>
+            
+            <div class="progress-container">
+                <div class="track-name-display" id="trackNameDisplay">No track playing</div>
+                <div class="progress-bar-wrapper" id="progressWrapper">
+                    <div class="progress-bar-fill" id="progressFill"></div>
+                </div>
+                <div class="progress-time">
+                    <span class="current-time" id="currentTime">0:00</span>
+                    <span class="total-time" id="totalTime">0:00</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="controls-row">
+            <button class="btn btn-primary" id="playBtn">▶</button>
+            <button class="btn btn-success" id="nextBtn">⏭ Next</button>
+            <button class="btn btn-purple" id="loopModeBtn">🔁 All</button>
+        </div>
+
+        <div class="settings-row">
+            <button class="btn btn-pink" id="autoShuffleBtn">🔄 Auto-Shuffle: ON</button>
+            <button class="btn" id="resetOrderBtn">📋 Restore Order</button>
+        </div>
+
+        <div class="controls-row">
+            <button class="btn btn-small" id="clearBtn">🗑 Clear</button>
+            <button class="btn btn-small" id="clearStorageBtn">💥 Clear Saved</button>
+            <button class="btn btn-small" id="resetBtn">↺ Reset</button>
+            <span class="badge" id="trackCounter">0 tracks</span>
+            <span class="badge" id="playStatus">⏸ Paused</span>
+        </div>
+
+        <div class="status" id="status">Ready — add some files!</div>
+    </div>
+
+    <script>
+        // ===== CONFIG =====
+        const DB_NAME = 'PlaylistLooperDB';
+        const DB_VERSION = 1;
+        const STORE_NAME = 'playlists';
+        const META_KEY = 'session_meta';
+
+        // ===== STATE =====
+        const state = {
+            playlist: [],
+            originalOrder: [],
+            currentIndex: 0,
+            isPlaying: false,
+            isShuffled: true,
+            autoShuffle: true,
+            loopMode: 'all',
+            shuffledOrder: [],
+            isDragging: false,
+            needsUserGesture: false,
+        };
+
+        // ===== DOM REFS =====
+        const fileInput = document.getElementById('fileInput');
+        const media = document.getElementById('mediaPlayer');
+        const playlistItems = document.getElementById('playlistItems');
+        const emptyMsg = document.getElementById('emptyMsg');
+        const playBtn = document.getElementById('playBtn');
+        const nextBtn = document.getElementById('nextBtn');
+        const shuffleBtn = document.getElementById('shuffleBtn');
+        const shuffleNowBtn = document.getElementById('shuffleNowBtn');
+        const loopModeBtn = document.getElementById('loopModeBtn');
+        const autoShuffleBtn = document.getElementById('autoShuffleBtn');
+        const resetOrderBtn = document.getElementById('resetOrderBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const clearStorageBtn = document.getElementById('clearStorageBtn');
+        const status = document.getElementById('status');
+        const trackCounter = document.getElementById('trackCounter');
+        const playStatus = document.getElementById('playStatus');
+        const trackNameDisplay = document.getElementById('trackNameDisplay');
+        const progressWrapper = document.getElementById('progressWrapper');
+        const progressFill = document.getElementById('progressFill');
+        const currentTimeEl = document.getElementById('currentTime');
+        const totalTimeEl = document.getElementById('totalTime');
+        const loadingOverlay = document.getElementById('loadingOverlay');
+        const loadingText = document.getElementById('loadingText');
+        const savedNotice = document.getElementById('savedNotice');
+        const tapToPlayBanner = document.getElementById('tapToPlayBanner');
+
+        // ===== INDEXEDDB =====
+        let db = null;
+
+        function openDB() {
+            return new Promise((resolve, reject) => {
+                const request = indexedDB.open(DB_NAME, DB_VERSION);
+                request.onerror = () => reject(request.error);
+                request.onsuccess = () => { db = request.result; resolve(db); };
+                request.onupgradeneeded = (e) => {
+                    const database = e.target.result;
+                    if (!database.objectStoreNames.contains(STORE_NAME)) {
+                        database.createObjectStore(STORE_NAME, { keyPath: 'id' });
+                    }
+                };
+            });
+        }
+
+        function dbPut(key, value) {
+            return new Promise((resolve, reject) => {
+                if (!db) return reject('No DB');
+                const tx = db.transaction(STORE_NAME, 'readwrite');
+                const req = tx.objectStore(STORE_NAME).put({ id: key, value });
+                req.onsuccess = () => resolve();
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        function dbGet(key) {
+            return new Promise((resolve, reject) => {
+                if (!db) return reject('No DB');
+                const tx = db.transaction(STORE_NAME, 'readonly');
+                const req = tx.objectStore(STORE_NAME).get(key);
+                req.onsuccess = () => resolve(req.result?.value || null);
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        function dbDelete(key) {
+            return new Promise((resolve, reject) => {
+                if (!db) return reject('No DB');
+                const tx = db.transaction(STORE_NAME, 'readwrite');
+                const req = tx.objectStore(STORE_NAME).delete(key);
+                req.onsuccess = () => resolve();
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        function dbClear() {
+            return new Promise((resolve, reject) => {
+                if (!db) return reject('No DB');
+                const tx = db.transaction(STORE_NAME, 'readwrite');
+                const req = tx.objectStore(STORE_NAME).clear();
+                req.onsuccess = () => resolve();
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        // ===== SAVE SESSION =====
+        async function saveSession() {
+            try {
+                const metadata = {
+                    tracks: state.playlist.map(t => ({
+                        id: t.id,
+                        name: t.name,
+                        type: t.type,
+                    })),
+                    currentIndex: state.currentIndex,
+                    isShuffled: state.isShuffled,
+                    autoShuffle: state.autoShuffle,
+                    loopMode: state.loopMode,
+                    shuffledOrder: state.shuffledOrder,
+                    originalOrder: state.originalOrder,
+                };
+
+                await dbPut(META_KEY, metadata);
+
+                for (const track of state.playlist) {
+                    if (track.blob) {
+                        await dbPut('file_' + track.id, {
+                            id: track.id,
+                            blob: track.blob,
+                        });
+                    }
+                }
+
+                console.log('💾 Session saved (' + state.playlist.length + ' tracks)');
+            } catch (err) {
+                console.error('Save error:', err);
+                if (err.name === 'QuotaExceededError' || err.name === 'QuotaExceededError') {
+                    status.textContent = '⚠️ Storage full — some files not saved';
+                }
+            }
+        }
+
+        // ===== RESTORE SESSION =====
+        async function restoreSession() {
+            try {
+                loadingOverlay.classList.add('show');
+                loadingText.textContent = 'Restoring playlist...';
+
+                const metadata = await dbGet(META_KEY);
+                if (!metadata || !metadata.tracks || metadata.tracks.length === 0) {
+                    console.log('📭 No saved session found');
+                    loadingOverlay.classList.remove('show');
+                    return false;
+                }
+
+                console.log('📂 Restoring', metadata.tracks.length, 'tracks');
+
+                // Restore settings
+                state.isShuffled = metadata.isShuffled ?? true;
+                state.autoShuffle = metadata.autoShuffle ?? true;
+                state.loopMode = metadata.loopMode ?? 'all';
+                state.shuffledOrder = metadata.shuffledOrder || [];
+                state.originalOrder = metadata.originalOrder || [];
+
+                // Restore each track's blob
+                const restoredTracks = [];
+                for (const trackMeta of metadata.tracks) {
+                    loadingText.textContent = `Restoring ${restoredTracks.length + 1}/${metadata.tracks.length}...`;
+                    
+                    try {
+                        const fileData = await dbGet('file_' + trackMeta.id);
+                        if (fileData && fileData.blob) {
+                            const url = URL.createObjectURL(fileData.blob);
+                            restoredTracks.push({
+                                id: trackMeta.id,
+                                name: trackMeta.name,
+                                type: trackMeta.type,
+                                url: url,
+                                blob: fileData.blob,
+                            });
+                        } else {
+                            console.warn('Missing blob for:', trackMeta.name);
+                        }
+                    } catch (e) {
+                        console.error('Error restoring track:', trackMeta.name, e);
+                    }
+                }
+
+                if (restoredTracks.length === 0) {
+                    console.warn('No tracks could be restored');
+                    loadingOverlay.classList.remove('show');
+                    return false;
+                }
+
+                state.playlist = restoredTracks;
+                state.currentIndex = Math.min(metadata.currentIndex ?? 0, restoredTracks.length - 1);
+
+                // Update UI to reflect restored settings
+                updateShuffleUI();
+                updateLoopUI();
+                updateAutoShuffleUI();
+
+                loadingOverlay.classList.remove('show');
+                savedNotice.classList.add('show');
+                setTimeout(() => savedNotice.classList.remove('show'), 4000);
+
+                console.log('✅ Restored', restoredTracks.length, 'tracks');
+                return true;
+            } catch (err) {
+                console.error('Restore error:', err);
+                loadingOverlay.classList.remove('show');
+                return false;
+            }
+        }
+
+        // ===== CLEAR STORAGE =====
+        async function clearStorage() {
+            try {
+                await dbClear();
+                console.log('💥 Storage cleared');
+            } catch (err) {
+                console.error('Clear storage error:', err);
+            }
+        }
+
+        // ===== UI HELPERS =====
+        function updateShuffleUI() {
+            if (state.isShuffled) {
+                shuffleBtn.textContent = '🔀 ON';
+                shuffleBtn.classList.add('btn-active');
+            } else {
+                shuffleBtn.textContent = '🔀';
+                shuffleBtn.classList.remove('btn-active');
+            }
+        }
+
+        function updateLoopUI() {
+            const labels = { all: '🔁 All', one: '1️⃣ One', none: '⏹ None' };
+            loopModeBtn.textContent = labels[state.loopMode];
+            media.loop = (state.loopMode === 'one');
+        }
+
+        function updateAutoShuffleUI() {
+            autoShuffleBtn.textContent = state.autoShuffle ? '🔄 Auto-Shuffle: ON' : '🔄 Auto-Shuffle: OFF';
+            autoShuffleBtn.classList.toggle('btn-active', state.autoShuffle);
+        }
+
+        function getCurrentPlaylistIndex() {
+            if (state.isShuffled && state.shuffledOrder.length > 0) {
+                return state.shuffledOrder[state.currentIndex] ?? -1;
+            }
+            return state.currentIndex;
+        }
+
+        function getTrackAt(index) {
+            const actualIdx = state.isShuffled 
+                ? state.shuffledOrder[index] 
+                : index;
+            return state.playlist[actualIdx] || null;
+        }
+
+        function updateTrackCounter() {
+            const total = state.playlist.length;
+            trackCounter.textContent = `${total} track${total !== 1 ? 's' : ''}`;
+        }
+
+        function updatePlayStatus() {
+            if (state.isPlaying) {
+                playStatus.textContent = '▶ Playing';
+                playStatus.style.color = '#00b894';
+            } else {
+                playStatus.textContent = '⏸ Paused';
+                playStatus.style.color = '#888';
+            }
+        }
+
+        function formatTime(seconds) {
+            if (isNaN(seconds) || !isFinite(seconds)) return '0:00';
+            const mins = Math.floor(seconds / 60);
+            const secs = Math.floor(seconds % 60);
+            return `${mins}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        // ===== PROGRESS BAR =====
+        function updateProgress() {
+            if (!media.duration || isNaN(media.duration)) {
+                progressFill.style.width = '0%';
+                currentTimeEl.textContent = '0:00';
+                totalTimeEl.textContent = '0:00';
+                return;
+            }
+            const percent = (media.currentTime / media.duration) * 100;
+            progressFill.style.width = `${Math.min(percent, 100)}%`;
+            currentTimeEl.textContent = formatTime(media.currentTime);
+            totalTimeEl.textContent = formatTime(media.duration);
+        }
+
+        function handleSeek(e) {
+            if (!media.duration || isNaN(media.duration)) return;
+            const rect = progressWrapper.getBoundingClientRect();
+            let x;
+            if (e.type.startsWith('touch')) {
+                x = e.touches[0].clientX - rect.left;
+                e.preventDefault();
+            } else {
+                x = e.clientX - rect.left;
+            }
+            const percent = Math.max(0, Math.min(1, x / rect.width));
+            media.currentTime = percent * media.duration;
+            updateProgress();
+        }
+
+        progressWrapper.addEventListener('mousedown', (e) => { state.isDragging = true; handleSeek(e); });
+        document.addEventListener('mousemove', (e) => { if (state.isDragging) handleSeek(e); });
+        document.addEventListener('mouseup', () => { state.isDragging = false; });
+        progressWrapper.addEventListener('touchstart', (e) => { state.isDragging = true; handleSeek(e); }, { passive: false });
+        progressWrapper.addEventListener('touchmove', (e) => { if (state.isDragging) handleSeek(e); }, { passive: false });
+        progressWrapper.addEventListener('touchend', () => { state.isDragging = false; });
+
+        media.addEventListener('timeupdate', () => { if (!state.isDragging) updateProgress(); });
+        media.addEventListener('loadedmetadata', () => {
+            updateProgress();
+            const track = getTrackAt(state.currentIndex);
+            if (track) trackNameDisplay.textContent = track.name;
+        });
+        media.addEventListener('durationchange', updateProgress);
+
+        // ===== SHUFFLE =====
+        function shuffleArray(arr) {
+            const shuffled = [...arr];
+            for (let i = shuffled.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+            }
+            return shuffled;
+        }
+
+        function reshuffle() {
+            if (state.playlist.length === 0) return;
+            if (state.originalOrder.length === 0) {
+                state.originalOrder = state.playlist.map((_, i) => i);
+            }
+            state.shuffledOrder = shuffleArray(state.originalOrder);
+            state.currentIndex = 0;
+            state.isShuffled = true;
+            updateShuffleUI();
+        }
+
+        function shuffleNow() {
+            if (state.playlist.length < 2) {
+                status.textContent = '⚠️ Need at least 2 tracks to shuffle';
+                return;
+            }
+            if (state.originalOrder.length === 0) {
+                state.originalOrder = state.playlist.map((_, i) => i);
+            }
+            state.shuffledOrder = shuffleArray(state.originalOrder);
+            state.currentIndex = 0;
+            state.isShuffled = true;
+            updateShuffleUI();
+            status.textContent = '🎲 Shuffled! New order loaded';
+            
+            loadTrack(0);
+            renderPlaylist();
+            saveSession();
+        }
+
+        function restoreOriginalOrder() {
+            state.isShuffled = false;
+            state.shuffledOrder = [];
+            state.currentIndex = 0;
+            updateShuffleUI();
+            status.textContent = '📋 Restored original order';
+            loadTrack(0);
+            renderPlaylist();
+            saveSession();
+        }
+
+        function toggleShuffle() {
+            if (state.playlist.length < 2) {
+                status.textContent = '⚠️ Need at least 2 tracks to shuffle';
+                return;
+            }
+            if (state.isShuffled) {
+                restoreOriginalOrder();
+            } else {
+                reshuffle();
+                status.textContent = '🔀 Shuffle ON';
+                loadTrack(0);
+                renderPlaylist();
+                saveSession();
+            }
+        }
+
+        function toggleAutoShuffle() {
+            state.autoShuffle = !state.autoShuffle;
+            updateAutoShuffleUI();
+            status.textContent = state.autoShuffle ? '🔄 Auto-shuffle enabled' : '🔄 Auto-shuffle disabled';
+            saveSession();
+        }
+
+        // ===== PLAYLIST =====
+        async function addFiles(files) {
+            let added = 0;
+            for (const file of files) {
+                if (!file.type.startsWith('video/') && !file.type.startsWith('audio/')) continue;
+                
+                const id = 'track_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+                const url = URL.createObjectURL(file);
+                state.playlist.push({
+                    id: id,
+                    name: file.name,
+                    url: url,
+                    type: file.type,
+                    blob: file,
+                });
+                added++;
+            }
+
+            if (added === 0) {
+                status.textContent = '⚠️ No valid media files found';
+                return;
+            }
+
+            state.originalOrder = state.playlist.map((_, i) => i);
+
+            if (state.isShuffled) {
+                reshuffle();
+            }
+
+            renderPlaylist();
+            status.textContent = `➕ Added ${added} file${added > 1 ? 's' : ''}`;
+            
+            // If nothing loaded yet, load first track
+            if (!media.src || media.src === '' || media.src === window.location.href) {
+                state.currentIndex = 0;
+                loadTrack(0);
+            }
+
+            saveSession();
+        }
+
+        function removeTrack(originalIdx) {
+            if (state.playlist.length === 0) return;
+
+            const trackToRemove = state.playlist[originalIdx];
+            if (trackToRemove.url) URL.revokeObjectURL(trackToRemove.url);
+            dbDelete('file_' + trackToRemove.id).catch(() => {});
+
+            state.playlist.splice(originalIdx, 1);
+
+            state.originalOrder = state.originalOrder
+                .filter(idx => idx !== originalIdx)
+                .map(idx => idx > originalIdx ? idx - 1 : idx);
+
+            if (state.playlist.length === 0) {
+                media.pause();
+                media.src = '';
+                state.currentIndex = 0;
+                state.isPlaying = false;
+                state.shuffledOrder = [];
+                trackNameDisplay.textContent = 'No track playing';
+                updatePlayButton();
+                renderPlaylist();
+                clearStorage();
+                status.textContent = '🗑 Playlist cleared';
+                return;
+            }
+
+            if (originalIdx < state.currentIndex) {
+                state.currentIndex--;
+            } else if (originalIdx === state.currentIndex && state.currentIndex >= state.playlist.length) {
+                state.currentIndex = state.playlist.length - 1;
+            }
+
+            if (state.isShuffled) {
+                state.shuffledOrder = state.shuffledOrder
+                    .filter(idx => idx !== originalIdx)
+                    .map(idx => idx > originalIdx ? idx - 1 : idx);
+            }
+
+            const idx = Math.min(state.currentIndex, state.playlist.length - 1);
+            state.currentIndex = idx;
+            loadTrack(idx);
+
+            renderPlaylist();
+            status.textContent = '🗑 Track removed';
+            saveSession();
+        }
+
+        function clearPlaylist() {
+            state.playlist.forEach(t => {
+                if (t.url) URL.revokeObjectURL(t.url);
+            });
+            state.playlist = [];
+            state.originalOrder = [];
+            state.currentIndex = 0;
+            state.shuffledOrder = [];
+            media.pause();
+            media.src = '';
+            state.isPlaying = false;
+            trackNameDisplay.textContent = 'No track playing';
+            updatePlayButton();
+            renderPlaylist();
+            clearStorage();
+            status.textContent = '🗑 All tracks cleared';
+            updateProgress();
+        }
+
+        // ===== PLAYBACK =====
+        function loadTrack(index) {
+            const track = getTrackAt(index);
+            if (!track) {
+                status.textContent = '⚠️ No track at this position';
+                return;
+            }
+
+            media.src = track.url;
+            media.load();
+            trackNameDisplay.textContent = track.name;
+            
+            // Try to play
+            const playPromise = media.play();
+            if (playPromise !== undefined) {
+                playPromise.then(() => {
+                    // Playback started successfully
+                    tapToPlayBanner.classList.remove('show');
+                    state.needsUserGesture = false;
+                }).catch((err) => {
+                    // Autoplay blocked
+                    console.log('Autoplay blocked:', err.name);
+                    state.needsUserGesture = true;
+                    tapToPlayBanner.classList.add('show');
+                    status.textContent = '👆 Tap the banner to start playing';
+                });
+            }
+            
+            state.isPlaying = true;
+            updatePlayButton();
+            updatePlayStatus();
+            renderPlaylist();
+            status.textContent = `▶ ${track.name}`;
+        }
+
+        function playTrackByDisplayIndex(displayIdx) {
+            if (state.isShuffled) {
+                if (displayIdx >= 0 && displayIdx < state.shuffledOrder.length) {
+                    state.currentIndex = displayIdx;
+                    loadTrack(displayIdx);
+                }
+            } else {
+                if (displayIdx >= 0 && displayIdx < state.playlist.length) {
+                    state.currentIndex = displayIdx;
+                    loadTrack(displayIdx);
+                }
+            }
+            saveSession();
+        }
+
+        function playNext() {
+            if (state.playlist.length === 0) return;
+
+            const total = state.playlist.length;
+            let nextIdx = state.currentIndex + 1;
+
+            if (nextIdx >= total) {
+                if (state.loopMode === 'all') {
+                    if (state.autoShuffle && state.isShuffled) {
+                        reshuffle();
+                        renderPlaylist();
+                        status.textContent = '🔄 Auto-shuffled! New order';
+                    }
+                    nextIdx = 0;
+                } else if (state.loopMode === 'one') {
+                    nextIdx = state.currentIndex;
+                } else {
+                    media.pause();
+                    state.isPlaying = false;
+                    updatePlayButton();
+                    updatePlayStatus();
+                    status.textContent = '⏹ End of playlist';
+                    return;
+                }
+            }
+
+            state.currentIndex = nextIdx;
+            loadTrack(nextIdx);
+            saveSession();
+        }
+
+        function updatePlayButton() {
+            if (media.paused) {
+                playBtn.textContent = '▶';
+                state.isPlaying = false;
+            } else {
+                playBtn.textContent = '⏸';
+                state.isPlaying = true;
+            }
+            updatePlayStatus();
+        }
+
+        // ===== RENDER PLAYLIST =====
+        function renderPlaylist() {
+            if (state.playlist.length === 0) {
+                emptyMsg.style.display = 'block';
+                playlistItems.innerHTML = '';
+                updateTrackCounter();
+                return;
+            }
+            emptyMsg.style.display = 'none';
+
+            const currentActual = getCurrentPlaylistIndex();
+            let html = '';
+            
+            let displayList;
+            if (state.isShuffled && state.shuffledOrder.length > 0) {
+                displayList = state.shuffledOrder.map((idx, displayIndex) => ({ 
+                    ...state.playlist[idx], 
+                    originalIdx: idx,
+                    displayIndex: displayIndex
+                }));
+            } else {
+                displayList = state.playlist.map((track, idx) => ({ 
+                    ...track, 
+                    originalIdx: idx,
+                    displayIndex: idx
+                }));
+            }
+
+            displayList.forEach((track, displayIdx) => {
+                if (!track) return;
+                const isActive = track.originalIdx === currentActual;
+                const name = track.name.length > 30 ? track.name.slice(0, 27) + '…' : track.name;
+                html += `
+                    <div class="playlist-item ${isActive ? 'active' : ''}" 
+                         data-display-index="${displayIdx}"
+                         data-original-index="${track.originalIdx}">
+                        <span class="track-index">${displayIdx + 1}</span>
+                        <span class="track-name">${isActive ? '▶ ' : ''}${name}</span>
+                        <button class="remove-btn" data-original-index="${track.originalIdx}">✕</button>
+                    </div>
+                `;
+            });
+
+            playlistItems.innerHTML = html;
+
+            document.querySelectorAll('.playlist-item').forEach(item => {
+                item.addEventListener('click', function(e) {
+                    if (e.target.classList.contains('remove-btn')) return;
+                    const displayIdx = parseInt(this.dataset.displayIndex);
+                    playTrackByDisplayIndex(displayIdx);
+                });
+            });
+
+            document.querySelectorAll('.remove-btn').forEach(btn => {
+                btn.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    const originalIdx = parseInt(this.dataset.originalIndex);
+                    removeTrack(originalIdx);
+                });
+            });
+
+            updateTrackCounter();
+        }
+
+        // ===== LOOP MODE =====
+        function toggleLoopMode() {
+            const modes = ['all', 'one', 'none'];
+            const currentIdx = modes.indexOf(state.loopMode);
+            const nextIdx = (currentIdx + 1) % modes.length;
+            state.loopMode = modes[nextIdx];
+            updateLoopUI();
+            status.textContent = `Loop: ${state.loopMode}`;
+            saveSession();
+        }
+
+        // ===== EVENT LISTENERS =====
+        fileInput.addEventListener('change', function(e) {
+            if (this.files.length > 0) {
+                addFiles(this.files);
+                this.value = '';
+            }
+        });
+
+        playBtn.addEventListener('click', function() {
+            if (state.playlist.length === 0) {
+                status.textContent = '⚠️ Add some tracks first';
+                return;
+            }
+            if (media.paused) {
+                media.play().then(() => {
+                    tapToPlayBanner.classList.remove('show');
+                }).catch(() => {
+                    tapToPlayBanner.classList.add('show');
+                });
+            } else {
+                media.pause();
+            }
+            updatePlayButton();
+        });
+
+        nextBtn.addEventListener('click', function() {
+            if (state.playlist.length === 0) return;
+            playNext();
+        });
+
+        shuffleNowBtn.addEventListener('click', shuffleNow);
+        shuffleBtn.addEventListener('click', toggleShuffle);
+        autoShuffleBtn.addEventListener('click', toggleAutoShuffle);
+
+        resetOrderBtn.addEventListener('click', function() {
+            if (state.playlist.length === 0) return;
+            restoreOriginalOrder();
+        });
+
+        loopModeBtn.addEventListener('click', toggleLoopMode);
+
+        resetBtn.addEventListener('click', function() {
+            if (state.playlist.length === 0) return;
+            media.currentTime = 0;
+            updateProgress();
+            status.textContent = '↺ Reset to start';
+        });
+
+        clearBtn.addEventListener('click', function() {
+            if (state.playlist.length === 0) return;
+            clearPlaylist();
+        });
+
+        clearStorageBtn.addEventListener('click', async function() {
+            if (!confirm('Delete saved playlist from browser storage?')) return;
+            await clearStorage();
+            status.textContent = '💥 Saved data cleared';
+        });
+
+        // Tap-to-play banner
+        tapToPlayBanner.addEventListener('click', function() {
+            if (media.src) {
+                media.play().then(() => {
+                    tapToPlayBanner.classList.remove('show');
+                    state.needsUserGesture = false;
+                }).catch((err) => {
+                    console.error('Play failed:', err);
+                    status.textContent = '⚠️ Still blocked — try tapping the ▶ button';
+                });
+            }
+        });
+
+        // Also start on any first click/touch anywhere
+        function firstInteraction() {
+            if (state.needsUserGesture && media.src && media.paused) {
+                media.play().then(() => {
+                    tapToPlayBanner.classList.remove('show');
+                    state.needsUserGesture = false;
+                }).catch(() => {});
+            }
+            document.removeEventListener('click', firstInteraction);
+            document.removeEventListener('touchstart', firstInteraction);
+        }
+        document.addEventListener('click', firstInteraction);
+        document.addEventListener('touchstart', firstInteraction);
+
+        media.addEventListener('play', updatePlayButton);
+        media.addEventListener('pause', updatePlayButton);
+        
+        media.addEventListener('ended', function() {
+            if (state.loopMode === 'one') {
+                media.play().catch(() => {});
+                return;
+            }
+            if (state.playlist.length > 0) {
+                playNext();
+            }
+        });
+
+        media.addEventListener('error', function(e) {
+            status.textContent = '❌ Error playing track';
+            console.error('Media error:', media.error);
+        });
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', (e) => {
+            if (e.target.tagName === 'INPUT') return;
+            if (e.code === 'Space') { e.preventDefault(); playBtn.click(); }
+            if (e.code === 'ArrowRight' && !e.shiftKey) { e.preventDefault(); nextBtn.click(); }
+            if (e.code === 'ArrowLeft') {
+                e.preventDefault();
+                media.currentTime = Math.max(0, media.currentTime - 5);
+                updateProgress();
+            }
+        });
+
+        // ===== INIT =====
+        (async function init() {
+            try {
+                await openDB();
+                console.log('✅ DB opened');
+
+                const restored = await restoreSession();
+
+                if (restored) {
+                    // Load first track (will try to autoplay, may show banner)
+                    if (state.playlist.length > 0) {
+                        // If shuffled order exists use it, otherwise create one
+                        if (state.isShuffled && state.shuffledOrder.length === 0) {
+                            reshuffle();
+                        }
+                        loadTrack(state.currentIndex);
+                    }
+                    renderPlaylist();
+                    status.textContent = `✅ Restored ${state.playlist.length} tracks — tap play to start`;
+                } else {
+                    renderPlaylist();
+                    updateShuffleUI();
+                    updateLoopUI();
+                    updateAutoShuffleUI();
+                    status.textContent = 'Ready — add some files!';
+                }
+
+                updatePlayButton();
+                updatePlayStatus();
+                updateProgress();
+            } catch (err) {
+                console.error('Init error:', err);
+                status.textContent = '⚠️ Storage error — some features may not work';
+                renderPlaylist();
+            }
+        })();
+
+        console.log('🎵 Smart Playlist Looper ready!');
+    </script>
+</body>
+</html>
